@@ -1,0 +1,54 @@
+name: Huadeng Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_url:
+        description: "Build kit URL"
+        required: false
+        default: "https://aka.doubaocdn.com/s/OiiZA6bIcC"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Android native toolchain
+        uses: ./.github/actions/setup-android-native
+
+      - name: Build
+        run: |
+          BUNDLE_URL="${{ github.event.inputs.bundle_url }}"
+          if [ -z "$BUNDLE_URL" ]; then
+            BUNDLE_URL="https://aka.doubaocdn.com/s/OiiZA6bIcC"
+          fi
+          curl -fsSL "$BUNDLE_URL" -o /tmp/hdkit.tar.gz
+          mkdir -p /tmp/hdkit
+          tar -xzf /tmp/hdkit.tar.gz -C /tmp/hdkit
+          bash /tmp/hdkit/huadeng-build.sh
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: huadeng-apk
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
